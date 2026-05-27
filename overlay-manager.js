@@ -6,6 +6,7 @@ let sources = [];
 let editMode = false;
 let menuOpen = false;
 let areSourcesHidden = false;
+let isInteracting = false; // True while a drag/resize is in flight; suppresses click-through toggling
 const wrapperMap = new Map();
 
 const canvas = document.getElementById('overlay-canvas');
@@ -262,8 +263,10 @@ function renderSources(updateContent = true) {
                 }
             });
             wrapper.addEventListener('mouseleave', () => {
-                // Always reset to ignore mouse (click-through) when leaving a wrapper
-                // This prevents getting stuck in interactive mode if state changes
+                // Don't toggle click-through mid-drag: forward:true only forwards
+                // mousemove, not mouseup, so a fast drag past the wrapper bounds
+                // would otherwise lose the drag.
+                if (isInteracting) return;
                 ipcRenderer.send('set-ignore-mouse', true, { forward: true });
             });
 
@@ -338,6 +341,22 @@ function renderSources(updateContent = true) {
 
 // --- Interaction Logic ---
 
+// After a drag/resize the cursor may be anywhere; reconcile click-through
+// state with what is actually under the cursor.
+function reconcileClickThrough(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (el) {
+        const wrapper = el.closest('.source-wrapper');
+        const onInteractive = wrapper && (wrapper.classList.contains('interactive') || wrapper.classList.contains('editing'));
+        const onMenu = el.closest('#custom-menu-container');
+        if (onInteractive || onMenu) {
+            ipcRenderer.send('set-ignore-mouse', false);
+            return;
+        }
+    }
+    ipcRenderer.send('set-ignore-mouse', true, { forward: true });
+}
+
 function setupDragEvents(wrapper, handle) {
     let startX, startY, startLeft, startTop;
 
@@ -359,11 +378,10 @@ function setupDragEvents(wrapper, handle) {
         startLeft = parseInt(wrapper.style.left || 0);
         startTop = parseInt(wrapper.style.top || 0);
 
-        let rAF = null;
-        let latestEv = null;
+        isInteracting = true;
 
         let isTicking = false;
-        let lastEvent = null;
+        let lastEvent = e;
 
         const updatePosition = (ev) => {
             const dx = ev.clientX - startX;
@@ -382,7 +400,6 @@ function setupDragEvents(wrapper, handle) {
                 source.x = newX;
                 source.y = newY;
             }
-            rAF = null;
         };
 
         const onMouseMove = (ev) => {
@@ -396,13 +413,12 @@ function setupDragEvents(wrapper, handle) {
             }
         };
 
-        const onMouseUp = () => {
-            if (rAF) {
-                cancelAnimationFrame(rAF);
-                rAF = null;
-            }
+        const onMouseUp = (ev) => {
+            if (ev) lastEvent = ev;
+            isInteracting = false;
             document.removeEventListener('mousemove', onMouseMove);
             document.removeEventListener('mouseup', onMouseUp);
+            reconcileClickThrough(lastEvent.clientX, lastEvent.clientY);
             // Notify Main to save
             notifyUpdate();
         };
@@ -440,8 +456,10 @@ function setupResizeEvents(handle, wrapper) {
         const startLeft = parseInt(wrapper.style.left || 0);
         const startTop = parseInt(wrapper.style.top || 0);
 
+        isInteracting = true;
+
         let rAF = null;
-        let latestEv = null;
+        let latestEv = e;
 
         const performUpdate = () => {
             if (!latestEv) return;
@@ -493,13 +511,16 @@ function setupResizeEvents(handle, wrapper) {
             }
         };
 
-        const onMouseUp = () => {
+        const onMouseUp = (ev) => {
+            if (ev) latestEv = ev;
+            isInteracting = false;
             if (rAF) {
                 cancelAnimationFrame(rAF);
                 rAF = null;
             }
             document.removeEventListener('mousemove', onMouseMove);
             document.removeEventListener('mouseup', onMouseUp);
+            reconcileClickThrough(latestEv.clientX, latestEv.clientY);
             notifyUpdate();
         };
 

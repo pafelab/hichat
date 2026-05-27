@@ -69,7 +69,6 @@ function updateLanguage(lang) {
     const t = translations[lang];
 
     document.title = t.appTitle;
-    document.querySelector('h1').innerText = "art " + t.appTitle; // Keeping existing logic
     document.querySelector('h1').innerHTML = "🎨 " + t.appTitle;
 
     document.querySelector('[data-tab="sources"]').innerText = t.tabSources;
@@ -578,7 +577,7 @@ function handleLaunch(type) {
         }, 5000);
     }
 
-    setStatus('Overlay launched / updated!');
+    setStatus(getTranslation('statusLaunched'));
     setTimeout(() => {
         launchBtn.disabled = false;
         if (launchAllBtn) launchAllBtn.disabled = false;

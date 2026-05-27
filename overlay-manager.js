@@ -606,88 +606,83 @@ const menuStyles = `
     }
 `;
 
-function toggleMenu(show) {
-    menuOpen = show;
-    // Automatically toggle edit mode with menu, which shows the black background
-    ipcRenderer.emit('toggle-edit-mode', null, show);
+function buildMenuUI() {
+    if (document.getElementById('custom-menu-container')) return;
 
-    let container = document.getElementById('custom-menu-container');
+    if (!document.getElementById('menu-styles')) {
+        const style = document.createElement('style');
+        style.id = 'menu-styles';
+        style.textContent = menuStyles;
+        document.head.appendChild(style);
+    }
 
-    if (show) {
-        if (!container) {
-            // Inject Styles
-            if (!document.getElementById('menu-styles')) {
-                const style = document.createElement('style');
-                style.id = 'menu-styles';
-                style.textContent = menuStyles;
-                document.head.appendChild(style);
-            }
+    const container = document.createElement('div');
+    container.id = 'custom-menu-container';
 
-            container = document.createElement('div');
-            container.id = 'custom-menu-container';
+    const bar = document.createElement('div');
+    bar.className = 'menu-bar';
 
-            const bar = document.createElement('div');
-            bar.className = 'menu-bar';
+    const btns = [
+        {
+            icon: '👁️',
+            action: () => toggleSourcesVisibility(),
+            active: () => areSourcesHidden
+        },
+        {
+            icon: '📐',
+            action: () => {
+                editMode = !editMode;
+                renderSources(false);
+                updateMenuState();
+            },
+            active: () => editMode
+        },
+        {
+            icon: '❌',
+            action: () => toggleMenu(false)
+        }
+    ];
 
-            const btns = [
-                {
-                    icon: '👁️',
-                    action: () => toggleSourcesVisibility(),
-                    active: () => areSourcesHidden
-                },
-                {
-                    icon: '📐',
-                    action: () => {
-                        editMode = !editMode;
-                        renderSources(false);
-                        updateMenuState();
-                    },
-                    active: () => editMode
-                },
-                {
-                    icon: '❌',
-                    action: () => toggleMenu(false)
-                }
-            ];
+    btns.forEach(b => {
+        const btn = document.createElement('button');
+        btn.className = 'menu-btn';
+        if (b.active && b.active()) btn.classList.add('active');
 
-            btns.forEach(b => {
-                const btn = document.createElement('button');
-                btn.className = 'menu-btn';
-                if (b.active && b.active()) btn.classList.add('active');
-
-                // Dynamic Icon Logic for visibility
-                if (b.action.name === 'undefined') { // Checking logic if needed, but easier to just define different icon in definition or swap here
-                    // For simplicity, let's keep icon static but rely on active class. 
-                    // Or define icon dynamically.
-                }
-
-                if (b.icon === '👁️' && areSourcesHidden) {
-                    btn.innerHTML = '🚫'; // Show closed eye or slashed circle if hidden
-                    btn.classList.add('active'); // Highlight button when hidden
-                } else {
-                    btn.innerHTML = b.icon;
-                }
-
-                btn.onclick = b.action;
-                bar.appendChild(btn);
-            });
-
-            container.appendChild(bar);
-            document.body.appendChild(container);
-
-            // Setup Drag
-            setupMenuDrag(container);
+        if (b.icon === '👁️' && areSourcesHidden) {
+            btn.innerHTML = '🚫';
+            btn.classList.add('active');
+        } else {
+            btn.innerHTML = b.icon;
         }
 
-        // Notify main to enable mouse events if they were disabled
-        ipcRenderer.send('menu-opened');
+        btn.onclick = b.action;
+        bar.appendChild(btn);
+    });
 
+    container.appendChild(bar);
+    document.body.appendChild(container);
+
+    setupMenuDrag(container);
+}
+
+function toggleMenu(show) {
+    const wasOpen = menuOpen;
+    menuOpen = show;
+
+    if (show) {
+        // Opening the menu also enters edit mode (shows the dim background and handles).
+        if (!wasOpen) {
+            ipcRenderer.emit('toggle-edit-mode', null, true);
+        }
+        buildMenuUI();
+        ipcRenderer.send('menu-opened');
     } else {
+        const container = document.getElementById('custom-menu-container');
         if (container) container.remove();
-        // Check if we can restore click-through
-        // If editMode is on, we might still want interaction?
-        // No, typically if menu closes, we go back to normal unless in edit mode.
-        // If Edit Mode is ON, we must keep mouse events enabled!
+        // Closing the menu exits edit mode as well.
+        if (wasOpen && editMode) {
+            ipcRenderer.emit('toggle-edit-mode', null, false);
+        }
         if (!editMode) {
             ipcRenderer.send('menu-closed');
         }
@@ -697,9 +692,9 @@ function toggleMenu(show) {
 function updateMenuState() {
     const container = document.getElementById('custom-menu-container');
     if (!container) return;
-    // lazy redraw
+    // Rebuild menu UI in place without re-asserting edit mode via toggleMenu().
     container.remove();
-    toggleMenu(true);
+    buildMenuUI();
 }
 
 function toggleSourcesVisibility() {

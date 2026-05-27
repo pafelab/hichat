@@ -36,8 +36,13 @@ async function loadConfig() {
     return { sources: [], settings: {} };
 }
 
+let saveTimeout;
 async function saveConfig(data) {
     cachedConfig = data;
+    if (saveTimeout) {
+        clearTimeout(saveTimeout);
+        saveTimeout = null;
+    }
     try {
         await fs.promises.writeFile(CONFIG_PATH, JSON.stringify(data, null, 2));
     } catch (error) {
@@ -45,11 +50,11 @@ async function saveConfig(data) {
     }
 }
 
-let saveTimeout;
 function debouncedSaveConfig(data) {
     cachedConfig = data; // Update memory immediately
     if (saveTimeout) clearTimeout(saveTimeout);
     saveTimeout = setTimeout(() => {
+        saveTimeout = null;
         saveConfig(data);
     }, 1000);
 }

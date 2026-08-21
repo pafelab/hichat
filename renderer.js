@@ -2,6 +2,7 @@
 
 let sources = [];
 let selectedSourceId = null;
+let selectedSourceNameEl = null;
 let globalSettings = {
     menuShortcut: 'Shift+F1',
     toggleShortcut: 'Shift+F2',
@@ -264,6 +265,7 @@ function moveSource(direction) {
 
 function selectSource(id) {
     selectedSourceId = id;
+    selectedSourceNameEl = null;
     renderSourceList(); // Update active class
 
     if (id) {
@@ -324,8 +326,12 @@ function updateSelectedSourceFromForm() {
     source.zoom = parseFloat(propInputs.zoom.value);
 
     // Update list name if changed
-    const item = document.querySelector(`.source-item[data-id="${selectedSourceId}"] .source-name`);
-    if (item) item.innerText = source.name;
+    if (!selectedSourceNameEl || !document.body.contains(selectedSourceNameEl)) {
+        selectedSourceNameEl = document.querySelector(`.source-item[data-id="${selectedSourceId}"] .source-name`);
+    }
+    if (selectedSourceNameEl && selectedSourceNameEl.innerText !== source.name) {
+        selectedSourceNameEl.innerText = source.name;
+    }
 }
 
 function renderSourceList() {

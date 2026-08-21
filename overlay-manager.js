@@ -32,6 +32,8 @@ ipcRenderer.on('toggle-edit-mode', (event, active) => {
 
     // Fix: Force reset mouse events when edit mode is disabled to prevent blocking
     if (!active) {
+        isInteracting = false;
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
         ipcRenderer.send('set-ignore-mouse', true, { forward: true });
     }
 });

@@ -622,16 +622,23 @@ if (window.api) {
             const seenPositions = new Set();
 
             sources.forEach(s => {
-                // Heuristic: If exactly at 50,50 (default)
                 if (s.x === 50 && s.y === 50) {
-                    if (cascadeCount > 0) {
-                        const offset = cascadeCount * 20;
-                        s.x += offset;
-                        s.y += offset;
+                    if (seenPositions.has('50,50')) {
+                        while (seenPositions.has(`${s.x},${s.y}`)) {
+                            cascadeCount++;
+                            s.x = 50 + cascadeCount * 20;
+                            s.y = 50 + cascadeCount * 20;
+                            needsUpdate = true;
+                        }
+                    }
+                } else if (seenPositions.has(`${s.x},${s.y}`)) {
+                    while (seenPositions.has(`${s.x},${s.y}`)) {
+                        s.x += 20;
+                        s.y += 20;
                         needsUpdate = true;
                     }
-                    cascadeCount++;
                 }
+                seenPositions.add(`${s.x},${s.y}`);
             });
 
             if (needsUpdate) {

@@ -47,21 +47,13 @@ ipcRenderer.on('toggle-sources-visibility', () => {
 // --- Rendering ---
 
 function renderSources(updateContent = true) {
-    // Naive re-render: clear and rebuild.
-    // Optimization: Diffing by ID would be better, but MVP first.
-
-    // existing wrappers
-    const existingWrappers = Array.from(document.querySelectorAll('.source-wrapper'));
-    const existingIds = existingWrappers.map(el => el.dataset.id);
     const newIds = new Set(sources.map(s => s.id));
 
-    // Map for reuse
-    const wrapperMap = new Map();
-    existingWrappers.forEach(el => {
-        if (!newIds.has(el.dataset.id)) {
-            el.remove();
-        } else {
-            wrapperMap.set(el.dataset.id, el);
+    // Remove wrappers for sources that no longer exist
+    wrapperMap.forEach((wrapper, id) => {
+        if (!newIds.has(id)) {
+            wrapper.remove();
+            wrapperMap.delete(id);
         }
     });
 

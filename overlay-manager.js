@@ -8,6 +8,7 @@ let menuOpen = false;
 let areSourcesHidden = false;
 let isInteracting = false; // True while a drag/resize is in flight; suppresses click-through toggling
 const wrapperMap = new Map();
+let cachedMenuBtns = null;
 
 const canvas = document.getElementById('overlay-canvas');
 
@@ -647,7 +648,8 @@ function buildMenuUI() {
         {
             icon: '👁️',
             action: () => toggleSourcesVisibility(),
-            active: () => areSourcesHidden
+            active: () => areSourcesHidden,
+            actionName: 'visibility'
         },
         {
             icon: '📐',
@@ -656,20 +658,23 @@ function buildMenuUI() {
                 renderSources(false);
                 updateMenuState();
             },
-            active: () => editMode
+            active: () => editMode,
+            actionName: 'edit'
         },
         {
             icon: '❌',
-            action: () => toggleMenu(false)
+            action: () => toggleMenu(false),
+            actionName: 'close'
         }
     ];
 
     btns.forEach(b => {
         const btn = document.createElement('button');
         btn.className = 'menu-btn';
+        btn.dataset.action = b.actionName;
         if (b.active && b.active()) btn.classList.add('active');
 
-        if (b.icon === '👁️' && areSourcesHidden) {
+        if (b.actionName === 'visibility' && areSourcesHidden) {
             btn.innerHTML = '🚫';
             btn.classList.add('active');
         } else {
@@ -679,6 +684,8 @@ function buildMenuUI() {
         btn.onclick = b.action;
         bar.appendChild(btn);
     });
+
+    cachedMenuBtns = Array.from(bar.querySelectorAll('.menu-btn'));
 
     container.appendChild(bar);
     document.body.appendChild(container);
@@ -700,6 +707,7 @@ function toggleMenu(show) {
     } else {
         const container = document.getElementById('custom-menu-container');
         if (container) container.remove();
+        cachedMenuBtns = null;
         // Closing the menu exits edit mode as well.
         if (wasOpen && editMode) {
             ipcRenderer.emit('toggle-edit-mode', null, false);
@@ -711,11 +719,20 @@ function toggleMenu(show) {
 }
 
 function updateMenuState() {
-    const container = document.getElementById('custom-menu-container');
-    if (!container) return;
-    // Rebuild menu UI in place without re-asserting edit mode via toggleMenu().
-    container.remove();
-    buildMenuUI();
+    if (!cachedMenuBtns || cachedMenuBtns.length === 0) {
+        const container = document.getElementById('custom-menu-container');
+        if (!container) return;
+        cachedMenuBtns = Array.from(container.querySelectorAll('.menu-btn'));
+    }
+    cachedMenuBtns.forEach(b => {
+        const action = b.dataset.action;
+        if (action === 'visibility') {
+            b.classList.toggle('active', areSourcesHidden);
+            b.innerHTML = areSourcesHidden ? '🚫' : '👁️';
+        } else if (action === 'edit') {
+            b.classList.toggle('active', editMode);
+        }
+    });
 }
 
 function toggleSourcesVisibility() {

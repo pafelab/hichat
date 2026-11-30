@@ -16,6 +16,7 @@
             background: transparent;
         }
 
+        /* Dim layer shown in edit mode. Purely visual (pointer-events: none) so the sources on top stay interactive. */
         #edit-background {
             position: fixed;
             top: 0;
@@ -23,20 +24,10 @@
             width: 100%;
             height: 100%;
             background: rgba(0, 0, 0, 0.4);
-            /* 40% opacity black */
             z-index: 0;
-            /* Background layer, behind sources */
             display: none;
-            /* Hidden by default */
             pointer-events: none;
-            /* Let clicks pass unless we want to block interaction with underlying desktop? Usually overlays pass through. But if "edit mode", likely block. */
         }
-
-        /* If edit mode is active, we might want pointer events to be auto on this if it's meant to block interaction with desktop, 
-           but the overlay window itself handles mouse events. 
-           If this background is just visual, pointer-events: none is safer to avoid blocking interaction with the actual app elements (sources).
-           However, usually "dim background" implies modal state. 
-           Let's keep pointer-events: none for now because sources need to be interactive on top of it. */
 
         #overlay-canvas {
             position: absolute;
@@ -44,18 +35,13 @@
             left: 0;
             width: 100%;
             height: 100%;
-            z-index: 1;
-            /* Ensure sources are above the background */
-            pointer-events: none;
-            /* Let clicks pass through by default */
+            z-index: 1; /* Above the edit background */
+            pointer-events: none; /* Let clicks pass through by default */
         }
 
-        /* Source Wrapper */
+        /* Click-through by default; toggled by .interactive / .editing */
         .source-wrapper {
             position: absolute;
-            pointer-events: auto;
-            /* Allow interaction with the wrapper (for drag/resize) if active */
-            /* Default to none for content interaction, toggled by JS */
             pointer-events: none;
         }
 
@@ -63,7 +49,6 @@
             pointer-events: auto;
         }
 
-        /* The Webview itself */
         webview {
             width: 100%;
             height: 100%;
@@ -75,7 +60,6 @@
         .source-wrapper.editing {
             outline: 2px dashed #00b0ff;
             pointer-events: auto !important;
-            /* Always interactive in edit mode */
             cursor: move;
         }
 
@@ -130,6 +114,109 @@
             bottom: -5px;
             right: -5px;
             cursor: se-resize;
+        }
+
+        /* Source header: burger, title, zoom slider, opacity slider (display is set by JS in edit mode) */
+        .source-header {
+            position: absolute;
+            top: -28px;
+            left: 0;
+            min-width: 120px;
+            height: 28px;
+            background: #202225;
+            color: #dcddde;
+            align-items: center;
+            padding: 0 8px;
+            cursor: move;
+            z-index: 100;
+            border-radius: 4px 4px 0 0;
+            font-size: 12px;
+            user-select: none;
+            gap: 8px;
+            box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-bottom: none;
+        }
+
+        /* Positional selectors: they rely on the child order built by createSourceHeader (burger, title, zoom, opacity). */
+        .source-header > span:first-child {
+            font-size: 14px;
+            opacity: 0.7;
+        }
+
+        .source-title {
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 150px;
+        }
+
+        .source-header > div {
+            display: flex;
+            align-items: center;
+        }
+
+        .source-header > div:first-of-type {
+            margin-left: auto; /* Push the sliders to the right */
+            margin-right: 10px;
+        }
+
+        .source-header > div > span {
+            font-size: 10px;
+            margin-right: 4px;
+        }
+
+        .source-header input[type="range"] {
+            width: 60px;
+            height: 4px;
+        }
+
+        /* Floating menu, built by overlay-manager.js */
+        #custom-menu-container {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 999999;
+            font-family: sans-serif;
+            pointer-events: auto;
+        }
+
+        .menu-bar {
+            display: flex;
+            gap: 10px;
+            padding: 10px 20px;
+            background-color: rgba(32, 34, 37, 0.9);
+            border-radius: 50px;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+
+        .menu-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 50%;
+            transition: transform 0.2s, background 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+        }
+
+        .menu-btn:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .menu-btn.active {
+            color: #00b0ff;
+            background: rgba(0, 176, 255, 0.1);
         }
     </style>
 </head>

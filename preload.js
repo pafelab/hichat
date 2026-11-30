@@ -1,16 +1,17 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+const SEND_CHANNELS = ['launch-overlay', 'close-app', 'update-sources-realtime', 'check-for-update', 'quit-and-install'];
+const RECEIVE_CHANNELS = ['load-settings', 'sources-modified', 'update-message'];
+
 contextBridge.exposeInMainWorld('api', {
     send: (channel, data) => {
-        let validChannels = ['launch-overlay', 'close-app', 'update-sources-realtime', 'check-for-update', 'quit-and-install'];
-        if (validChannels.includes(channel)) {
+        if (SEND_CHANNELS.includes(channel)) {
             ipcRenderer.send(channel, data);
         }
     },
     on: (channel, func) => {
-        let validChannels = ['load-settings', 'sources-modified', 'update-message'];
-        if (validChannels.includes(channel)) {
-            // Deliberately strip event as it includes `sender` 
+        if (RECEIVE_CHANNELS.includes(channel)) {
+            // Deliberately strip event as it includes `sender`
             ipcRenderer.on(channel, (event, ...args) => func(...args));
         }
     }

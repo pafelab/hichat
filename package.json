@@ -25,7 +25,6 @@
       "**/*",
       "!dist/*",
       "!**/node_modules/*",
-      "!benchmark_*.js",
       "!.git/*",
       "!.gitignore",
       "!README.md",

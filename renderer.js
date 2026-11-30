@@ -19,7 +19,6 @@ const closeBtn = document.getElementById('close-app');
 const statusEl = document.getElementById('status');
 const launchTipEl = document.getElementById('launch-tip');
 
-// Property Inputs
 const propInputs = {
     name: document.getElementById('prop-name'),
     url: document.getElementById('prop-url'),
@@ -35,9 +34,6 @@ const propInputs = {
     css: document.getElementById('prop-css')
 };
 
-const deleteSourceBtn = document.getElementById('delete-source-btn');
-
-// Global Settings Inputs
 const settingsInputs = {
     menuShortcut: document.getElementById('menu-shortcut'),
     toggleShortcut: document.getElementById('toggle-shortcut'),
@@ -49,153 +45,15 @@ const customOptions = document.querySelectorAll('.custom-option');
 const currentLangText = document.getElementById('current-lang-text');
 const currentFlag = document.getElementById('current-flag');
 
-// --- Helper: Real-time Update ---
-let notifyTimeout;
-function notifyMain() {
-    if (notifyTimeout) clearTimeout(notifyTimeout);
-    notifyTimeout = setTimeout(() => {
-        if (window.api) {
-            window.api.send('update-sources-realtime', {
-                sources,
-                settings: globalSettings
-            });
-        }
-    }, 200);
-}
+const updateStatusText = document.getElementById('update-status-text');
+const updateProgress = document.getElementById('update-progress');
+const downloadProgressBar = document.getElementById('download-progress-bar');
+const restartUpdateBtn = document.getElementById('restart-update-btn');
+const checkUpdateBtn = document.getElementById('check-update-btn');
 
-// --- Localization ---
-function updateLanguage(lang) {
-    if (!translations[lang]) lang = 'en';
-    const t = translations[lang];
-
-    document.title = t.appTitle;
-    document.querySelector('h1').innerHTML = "🎨 " + t.appTitle;
-
-    document.querySelector('[data-tab="sources"]').innerText = t.tabSources;
-    document.querySelector('[data-tab="settings"]').innerText = t.tabSettings;
-
-    document.querySelector('.source-list-panel .panel-header h2').innerText = t.panelSources;
-    document.getElementById('add-source-btn').innerText = t.btnAdd;
-    document.getElementById('add-source-btn').title = t.btnAdd;
-
-    document.querySelector('.properties-panel .panel-header h2').innerText = t.panelProperties;
-    document.getElementById('no-selection-msg').innerText = t.msgNoSelection;
-
-    // Explicit updates
-    setLabelText('prop-name', t.labelName);
-    setLabelText('prop-url', t.labelUrl);
-    setLabelText('prop-width', t.labelWidth);
-    setLabelText('prop-height', t.labelHeight);
-    setLabelText('prop-x', t.labelX);
-    setLabelText('prop-y', t.labelY);
-
-    // Mute
-    const muteLabel = document.querySelector('#prop-muted').parentNode;
-    if (muteLabel) muteLabel.lastChild.textContent = " " + t.labelMute;
-
-    // Interact
-    const interactSpan = document.querySelector('#prop-interact ~ span');
-    if (interactSpan) interactSpan.innerText = t.labelInteractive;
-
-    updateLabelFor('prop-name', t.labelName);
-    updateLabelFor('prop-url', t.labelUrl);
-    updateLabelFor('prop-width', t.labelWidth);
-    updateLabelFor('prop-height', t.labelHeight);
-    updateLabelFor('prop-x', t.labelX);
-    updateLabelFor('prop-y', t.labelY);
-
-    // Audio label
-    const audioGroup = document.querySelector('#prop-volume').closest('.form-group');
-    if (audioGroup) audioGroup.querySelector('label').innerText = t.labelAudio;
-
-    // Opacity
-    const opacityLabel = document.querySelector('#prop-opacity').previousElementSibling;
-    if (opacityLabel) {
-        opacityLabel.firstChild.textContent = t.labelOpacity + ": ";
-    }
-
-    // Zoom
-    const zoomLabel = document.querySelector('#prop-zoom').previousElementSibling;
-    if (zoomLabel) {
-        zoomLabel.firstChild.textContent = t.labelZoom + ": ";
-    }
-
-    // Custom CSS
-    const cssGroup = document.querySelector('#prop-css').closest('.form-group');
-    if (cssGroup) cssGroup.querySelector('label').innerText = t.labelCustomCss;
-
-    // Settings Tab
-    updateLabelFor('menu-shortcut', t.labelMenuShortcut);
-    document.querySelector('#menu-shortcut ~ small').innerText = t.descMenuShortcut;
-
-    updateLabelFor('toggle-shortcut', t.labelToggleShortcut);
-    document.querySelector('#toggle-shortcut ~ small').innerText = t.descToggleShortcut;
-
-    // Hide OBS
-    const hideObsSpan = document.querySelector('#hide-from-obs ~ span');
-    if (hideObsSpan) hideObsSpan.innerText = t.labelHideObs;
-    document.querySelector('#hide-from-obs').closest('.form-group').querySelector('small').innerText = t.descHideObs;
-
-    updateLabelFor('language-select', t.labelLanguage);
-
-    // Update Section
-    const updateTitle = document.getElementById('update-title');
-    if (updateTitle) updateTitle.innerText = t.updateTitle;
-    const checkUpdateBtn = document.getElementById('check-update-btn');
-    if (checkUpdateBtn) checkUpdateBtn.innerText = t.btnCheckUpdate;
-    const restartUpdateBtn = document.getElementById('restart-update-btn');
-    if (restartUpdateBtn) restartUpdateBtn.innerText = t.btnRestart;
-
-    // Update Custom Select Option Labels (Flags are static)
-    // We need to map values because DOM doesn't have IDs for options easily.
-    // Or just leave them alone? Languages names are usually static in their own language?
-    // "English" is English. "ไทย" is Thai. 
-    // Usually language selector names should NOT change with locale.
-    // "English" should always be "English", not "Aannggkrit".
-    // So we DON'T translate the option texts.
-    // But we might need to translate the label "Language".
-
-    // Tips
-    document.querySelector('.tips-box h3').innerText = t.tipsTitle;
-    const items = document.querySelectorAll('.tips-box ul li');
-    if (items.length >= 3) {
-        items[0].innerHTML = t.tip1;
-        items[1].innerHTML = t.tip2;
-        items[2].innerHTML = t.tip3;
-    }
-
-    // Launch Btns
-    if (launchBtn) launchBtn.innerText = t.btnOpenNew || "🚀 Open New";
-    if (launchAllBtn) launchAllBtn.innerText = t.btnOpenAll || "🚀 Open All";
-
-    // Delete Btn
-    if (deleteSourceBtn) deleteSourceBtn.innerText = t.btnDelete;
-    if (closeBtn && t.btnClose) {
-        closeBtn.innerText = "❌ " + t.btnClose;
-    }
-}
-
-function updateLabelFor(inputId, text) {
-    let label = document.querySelector(`label[for="${inputId}"]`);
-    if (!label) {
-        const input = document.getElementById(inputId);
-        if (input) {
-            const parent = input.closest('.form-group');
-            if (parent) {
-                label = parent.querySelector('label');
-            }
-        }
-    }
-    if (label) label.innerText = text;
-}
-
-function setLabelText(inputId, text) {
-    updateLabelFor(inputId, text);
-}
-
-// --- Helper Functions ---
+// --- Helpers ---
 function generateId() {
-    return Math.random().toString(36).substr(2, 9);
+    return Math.random().toString(36).slice(2, 11);
 }
 
 function setStatus(msg, isError = false) {
@@ -205,6 +63,104 @@ function setStatus(msg, isError = false) {
         statusEl.innerText = '';
         statusEl.className = '';
     }, 3000);
+}
+
+function getSelectedSource() {
+    return sources.find(s => s.id === selectedSourceId);
+}
+
+// Debounced push of the current state to the main process (live overlay update).
+let notifyTimeout;
+function notifyMain() {
+    clearTimeout(notifyTimeout);
+    notifyTimeout = setTimeout(() => {
+        window.api.send('update-sources-realtime', {
+            sources,
+            settings: globalSettings
+        });
+    }, 200);
+}
+
+// --- Localization ---
+function getTranslation(key) {
+    const lang = globalSettings.language || 'en';
+    return translations[lang] ? (translations[lang][key] || translations['en'][key]) : translations['en'][key];
+}
+
+// [selector, translation key]: the element's text is replaced.
+const TEXT_BINDINGS = [
+    ['[data-tab="sources"]', 'tabSources'],
+    ['[data-tab="settings"]', 'tabSettings'],
+    ['.source-list-panel .panel-header h2', 'panelSources'],
+    ['#add-source-btn', 'btnAdd'],
+    ['.properties-panel .panel-header h2', 'panelProperties'],
+    ['#no-selection-msg', 'msgNoSelection'],
+    ['#prop-interact ~ span', 'labelInteractive'],
+    ['#menu-shortcut ~ small', 'descMenuShortcut'],
+    ['#toggle-shortcut ~ small', 'descToggleShortcut'],
+    ['#hide-from-obs ~ span', 'labelHideObs'],
+    ['.form-group:has(#hide-from-obs) small', 'descHideObs'], // the <small> is a sibling of the label, not of the input
+    ['#update-title', 'updateTitle'],
+    ['#check-update-btn', 'btnCheckUpdate'],
+    ['#restart-update-btn', 'btnRestart'],
+    ['.tips-box h3', 'tipsTitle'],
+    ['#launch', 'btnOpenNew'],
+    ['#launch-all', 'btnOpenAll'],
+    ['#delete-source-btn', 'btnDelete']
+];
+
+// [input id, translation key]: the text of that field's label is replaced.
+const LABEL_BINDINGS = [
+    ['prop-name', 'labelName'],
+    ['prop-url', 'labelUrl'],
+    ['prop-width', 'labelWidth'],
+    ['prop-height', 'labelHeight'],
+    ['prop-x', 'labelX'],
+    ['prop-y', 'labelY'],
+    ['prop-volume', 'labelAudio'],
+    ['prop-css', 'labelCustomCss'],
+    ['menu-shortcut', 'labelMenuShortcut'],
+    ['toggle-shortcut', 'labelToggleShortcut'],
+    ['language-select', 'labelLanguage']
+];
+
+// Labels without a matching `for` attribute are the first label of the input's form group.
+function labelFor(inputId) {
+    return document.querySelector(`label[for="${inputId}"]`)
+        || document.getElementById(inputId).closest('.form-group').querySelector('label');
+}
+
+function markLanguageOption(option) {
+    currentLangText.innerText = option.innerText.trim();
+    currentFlag.src = option.dataset.flag;
+    customOptions.forEach(opt => opt.classList.toggle('selected', opt === option));
+}
+
+function updateLanguage(lang) {
+    if (!translations[lang]) lang = 'en';
+    const t = translations[lang];
+
+    document.title = t.appTitle;
+    document.querySelector('h1').innerHTML = '🎨 ' + t.appTitle;
+    TEXT_BINDINGS.forEach(([selector, key]) => {
+        document.querySelector(selector).innerText = t[key];
+    });
+    LABEL_BINDINGS.forEach(([inputId, key]) => {
+        labelFor(inputId).innerText = t[key];
+    });
+
+    document.getElementById('add-source-btn').title = t.btnAdd;
+    closeBtn.innerText = '❌ ' + t.btnClose;
+
+    // These labels hold a nested value element / input, so only their text node is replaced.
+    document.getElementById('prop-muted').parentNode.lastChild.textContent = ' ' + t.labelMute;
+    labelFor('prop-opacity').firstChild.textContent = t.labelOpacity + ': ';
+    labelFor('prop-zoom').firstChild.textContent = t.labelZoom + ': ';
+
+    // Tips contain markup. The language names in the dropdown are intentionally not translated.
+    document.querySelectorAll('.tips-box ul li').forEach((li, i) => {
+        li.innerHTML = t['tip' + (i + 1)];
+    });
 }
 
 // --- Source Management ---
@@ -247,15 +203,12 @@ function moveSource(direction) {
     const idx = sources.findIndex(s => s.id === selectedSourceId);
     if (idx === -1) return;
 
-    if (direction === 'up' && idx > 0) {
-        // Swap with previous
-        [sources[idx], sources[idx - 1]] = [sources[idx - 1], sources[idx]];
-    } else if (direction === 'down' && idx < sources.length - 1) {
-        // Swap with next
-        [sources[idx], sources[idx + 1]] = [sources[idx + 1], sources[idx]];
+    const target = direction === 'up' ? idx - 1 : idx + 1;
+    if (target >= 0 && target < sources.length) {
+        [sources[idx], sources[target]] = [sources[target], sources[idx]];
     }
 
-    // Update Z-Index based on new order
+    // Z-Index follows list order
     sources.forEach((s, i) => s.zIndex = i + 1);
 
     renderSourceList();
@@ -267,7 +220,7 @@ function selectSource(id) {
     renderSourceList(); // Update active class
 
     if (id) {
-        const source = sources.find(s => s.id === id);
+        const source = getSelectedSource();
         if (source) {
             loadSourceToForm(source);
             propForm.style.display = 'block';
@@ -280,6 +233,10 @@ function selectSource(id) {
 }
 
 function loadSourceToForm(source) {
+    const volume = source.audio?.volume || 100;
+    const opacity = source.opacity !== undefined ? source.opacity : 1.0;
+    const zoom = source.zoom !== undefined ? source.zoom : 1.0;
+
     propInputs.name.value = source.name || '';
     propInputs.url.value = source.url || '';
     propInputs.width.value = source.width || 400;
@@ -287,14 +244,12 @@ function loadSourceToForm(source) {
     propInputs.x.value = source.x || 0;
     propInputs.y.value = source.y || 0;
     propInputs.muted.checked = source.audio?.muted || false;
-    propInputs.volume.value = source.audio?.volume || 100;
-    document.getElementById('prop-volume-val').innerText = (source.audio?.volume || 100) + '%';
+    propInputs.volume.value = volume;
+    document.getElementById('prop-volume-val').innerText = volume + '%';
 
-    const opacity = source.opacity !== undefined ? source.opacity : 1.0;
     propInputs.opacity.value = Math.round(opacity * 100);
     document.getElementById('prop-opacity-val').innerText = Math.round(opacity * 100) + '%';
 
-    const zoom = source.zoom !== undefined ? source.zoom : 1.0;
     propInputs.zoom.value = zoom;
     document.getElementById('prop-zoom-val').innerText = zoom.toFixed(1);
 
@@ -303,8 +258,7 @@ function loadSourceToForm(source) {
 }
 
 function updateSelectedSourceFromForm() {
-    if (!selectedSourceId) return;
-    const source = sources.find(s => s.id === selectedSourceId);
+    const source = getSelectedSource();
     if (!source) return;
 
     source.name = propInputs.name.value;
@@ -323,22 +277,15 @@ function updateSelectedSourceFromForm() {
     source.opacity = parseInt(propInputs.opacity.value) / 100;
     source.zoom = parseFloat(propInputs.zoom.value);
 
-    // Update list name if changed
     const item = document.querySelector(`.source-item[data-id="${selectedSourceId}"] .source-name`);
     if (item) item.innerText = source.name;
 }
 
+// Reuses existing <li> nodes (keyed by source id) instead of rebuilding the list.
 function renderSourceList() {
-    const existingNodes = new Map();
-    for (let i = 0; i < sourceListEl.children.length; i++) {
-        const child = sourceListEl.children[i];
-        if (child.dataset.id) {
-            existingNodes.set(child.dataset.id, child);
-        }
-    }
+    const existingNodes = new Map([...sourceListEl.children].map(li => [li.dataset.id, li]));
 
-    for (let i = 0; i < sources.length; i++) {
-        const source = sources[i];
+    sources.forEach((source, i) => {
         let li = existingNodes.get(source.id);
 
         if (!li) {
@@ -353,8 +300,7 @@ function renderSourceList() {
             `;
 
             li.onclick = () => selectSource(source.id);
-            const delBtn = li.querySelector('.delete-btn');
-            delBtn.onclick = (e) => {
+            li.querySelector('.delete-btn').onclick = (e) => {
                 e.stopPropagation();
                 removeSource(source.id);
             };
@@ -365,19 +311,13 @@ function renderSourceList() {
 
         const currentChildAtIndex = sourceListEl.children[i];
         if (currentChildAtIndex !== li) {
-            if (currentChildAtIndex) {
-                sourceListEl.insertBefore(li, currentChildAtIndex);
-            } else {
-                sourceListEl.appendChild(li);
-            }
+            sourceListEl.insertBefore(li, currentChildAtIndex || null);
         }
 
         existingNodes.delete(source.id);
-    }
-
-    existingNodes.forEach((node) => {
-        sourceListEl.removeChild(node);
     });
+
+    existingNodes.forEach(node => node.remove());
 }
 
 // --- Event Listeners ---
@@ -386,15 +326,12 @@ document.getElementById('add-source-btn').addEventListener('click', addSource);
 document.getElementById('move-up-btn').addEventListener('click', () => moveSource('up'));
 document.getElementById('move-down-btn').addEventListener('click', () => moveSource('down'));
 
-if (deleteSourceBtn) {
-    deleteSourceBtn.addEventListener('click', () => {
-        if (selectedSourceId) {
-            removeSource(selectedSourceId);
-        }
-    });
-}
+document.getElementById('delete-source-btn').addEventListener('click', () => {
+    if (selectedSourceId) {
+        removeSource(selectedSourceId);
+    }
+});
 
-// Bind Inputs
 Object.values(propInputs).forEach(input => {
     input.addEventListener('input', () => {
         updateSelectedSourceFromForm();
@@ -411,59 +348,35 @@ Object.values(propInputs).forEach(input => {
     });
 });
 
-// Bind Settings
-if (settingsInputs.menuShortcut) {
-    settingsInputs.menuShortcut.addEventListener('input', (e) => {
-        globalSettings.menuShortcut = e.target.value;
+Object.entries(settingsInputs).forEach(([key, input]) => {
+    const isCheckbox = input.type === 'checkbox';
+    input.addEventListener(isCheckbox ? 'change' : 'input', () => {
+        globalSettings[key] = isCheckbox ? input.checked : input.value;
         notifyMain();
     });
-}
-if (settingsInputs.hideFromObs) {
-    settingsInputs.hideFromObs.addEventListener('change', (e) => {
-        globalSettings.hideFromObs = e.target.checked;
-        notifyMain();
-    });
-}
-if (settingsInputs.toggleShortcut) {
-    settingsInputs.toggleShortcut.addEventListener('input', (e) => {
-        globalSettings.toggleShortcut = e.target.value;
-        notifyMain();
-    });
-}
+});
+
 // Language Custom Select Logic
-if (customSelect) {
-    const trigger = customSelect.querySelector('.custom-select__trigger');
+customSelect.querySelector('.custom-select__trigger').addEventListener('click', () => {
+    customSelect.classList.toggle('open');
+});
 
-    trigger.addEventListener('click', () => {
-        customSelect.classList.toggle('open');
+document.addEventListener('click', (e) => {
+    if (!customSelect.contains(e.target)) {
+        customSelect.classList.remove('open');
+    }
+});
+
+customOptions.forEach(option => {
+    option.addEventListener('click', () => {
+        globalSettings.language = option.dataset.value;
+        updateLanguage(globalSettings.language);
+        notifyMain();
+
+        markLanguageOption(option);
+        customSelect.classList.remove('open');
     });
-
-    document.addEventListener('click', (e) => {
-        if (!customSelect.contains(e.target)) {
-            customSelect.classList.remove('open');
-        }
-    });
-
-    customOptions.forEach(option => {
-        option.addEventListener('click', () => {
-            const value = option.getAttribute('data-value');
-            const flag = option.getAttribute('data-flag');
-            const text = option.innerText.trim();
-
-            globalSettings.language = value;
-            updateLanguage(value);
-            notifyMain();
-
-            currentLangText.innerText = text;
-            currentFlag.src = flag;
-
-            customOptions.forEach(opt => opt.classList.remove('selected'));
-            option.classList.add('selected');
-
-            customSelect.classList.remove('open');
-        });
-    });
-}
+});
 
 // CSS Presets
 const PRESETS = {
@@ -495,17 +408,14 @@ body { background-color: transparent !important; }
     sl: `body { background: transparent; overflow: hidden; }`
 };
 
-['yt', 'twitch', 'sl'].forEach(key => {
-    const btn = document.getElementById(`preset-${key}`);
-    if (btn) {
-        btn.addEventListener('click', () => {
-            if (selectedSourceId) {
-                propInputs.css.value = PRESETS[key];
-                updateSelectedSourceFromForm();
-                notifyMain();
-            }
-        });
-    }
+Object.entries(PRESETS).forEach(([key, css]) => {
+    document.getElementById(`preset-${key}`).addEventListener('click', () => {
+        if (selectedSourceId) {
+            propInputs.css.value = css;
+            updateSelectedSourceFromForm();
+            notifyMain();
+        }
+    });
 });
 
 // Tab Switching
@@ -518,8 +428,7 @@ tabBtns.forEach(btn => {
         tabContents.forEach(c => c.classList.remove('active'));
 
         btn.classList.add('active');
-        const targetId = btn.getAttribute('data-tab');
-        document.getElementById(targetId).classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
     });
 });
 
@@ -538,226 +447,153 @@ function handleLaunch(type) {
             setStatus('Please select a source to open.', true);
             return;
         }
-        const source = sources.find(s => s.id === selectedSourceId);
+        const source = getSelectedSource();
         if (source) {
             payloadSources = [source];
             isTemporary = true;
         }
     }
 
-    const originalLaunchText = launchBtn.innerText;
-    const originalLaunchAllText = launchAllBtn ? launchAllBtn.innerText : '';
+    launchBtn.disabled = true;
+    launchAllBtn.disabled = true;
+    launchBtn.innerText = '🚀 ...';
+    launchAllBtn.innerText = '🚀 ...';
 
-    if (launchBtn) launchBtn.disabled = true;
-    if (launchAllBtn) launchAllBtn.disabled = true;
+    window.api.send('launch-overlay', {
+        sources: payloadSources,
+        settings: globalSettings,
+        options: { temporary: isTemporary }
+    });
 
-    if (launchBtn) launchBtn.innerText = '🚀 ...';
-    if (launchAllBtn) launchAllBtn.innerText = '🚀 ...';
-
-    if (window.api) {
-        window.api.send('launch-overlay', {
-            sources: payloadSources,
-            settings: globalSettings,
-            options: { temporary: isTemporary }
-        });
-    }
-
-    // Show Launch Tip
     const menuKey = globalSettings.menuShortcut || 'Shift+F1';
     const toggleKey = globalSettings.toggleShortcut || 'Shift+F2';
-    const tipMsg = getTranslation('msgLaunchTip')
+    launchTipEl.innerHTML = getTranslation('msgLaunchTip')
         .replace('{menuKey}', menuKey)
         .replace('{toggleKey}', toggleKey);
-
-    if (launchTipEl) {
-        launchTipEl.innerHTML = tipMsg;
-        launchTipEl.style.display = 'block';
-        setTimeout(() => {
-            launchTipEl.style.display = 'none';
-        }, 5000);
-    }
+    launchTipEl.style.display = 'block';
+    setTimeout(() => {
+        launchTipEl.style.display = 'none';
+    }, 5000);
 
     setStatus(getTranslation('statusLaunched'));
     setTimeout(() => {
         launchBtn.disabled = false;
-        if (launchAllBtn) launchAllBtn.disabled = false;
-
-        // Restore text based on current language
-        const t = (key) => {
-             const lang = globalSettings.language || 'en';
-             return translations[lang] ? (translations[lang][key] || translations['en'][key]) : translations['en'][key];
-        };
-        launchBtn.innerText = t('btnOpenNew');
-        if (launchAllBtn) launchAllBtn.innerText = t('btnOpenAll');
+        launchAllBtn.disabled = false;
+        launchBtn.innerText = getTranslation('btnOpenNew');
+        launchAllBtn.innerText = getTranslation('btnOpenAll');
     }, 2000);
 }
 
-// Launch Buttons
-if (launchBtn) {
-    launchBtn.addEventListener('click', () => handleLaunch('new'));
-}
-if (launchAllBtn) {
-    launchAllBtn.addEventListener('click', () => handleLaunch('all'));
-}
+launchBtn.addEventListener('click', () => handleLaunch('new'));
+launchAllBtn.addEventListener('click', () => handleLaunch('all'));
+closeBtn.addEventListener('click', () => window.api.send('close-app'));
 
-if (closeBtn) {
-    closeBtn.addEventListener('click', () => {
-        if (window.api) {
-            window.api.send('close-app');
-        }
-    });
-}
+checkUpdateBtn.addEventListener('click', () => {
+    window.api.send('check-for-update');
+    checkUpdateBtn.disabled = true;
+    updateStatusText.innerText = getTranslation('msgChecking');
+});
+
+restartUpdateBtn.addEventListener('click', () => window.api.send('quit-and-install'));
 
 // --- IPC Inbound ---
 
-if (window.api) {
-    window.api.on('load-settings', (data) => {
-        if (data.sources) {
-            sources = data.sources;
+window.api.on('load-settings', (data) => {
+    if (data.sources) {
+        sources = data.sources;
 
-            // Auto-Cascade Fix: Check if multiple sources are at default position (50,50)
-            // and apply an offset to make them visible individually.
-            let needsUpdate = false;
-            let cascadeCount = 0;
-            const seenPositions = new Set();
-
-            sources.forEach(s => {
-                // Heuristic: If exactly at 50,50 (default)
-                if (s.x === 50 && s.y === 50) {
-                    if (cascadeCount > 0) {
-                        const offset = cascadeCount * 20;
-                        s.x += offset;
-                        s.y += offset;
-                        needsUpdate = true;
-                    }
-                    cascadeCount++;
-                }
-            });
-
-            if (needsUpdate) {
-                notifyMain();
-            }
-
-            renderSourceList();
-        }
-        if (data.settings) {
-            globalSettings = data.settings;
-            if (settingsInputs.menuShortcut) settingsInputs.menuShortcut.value = globalSettings.menuShortcut || 'Shift+F1';
-            if (settingsInputs.toggleShortcut) settingsInputs.toggleShortcut.value = globalSettings.toggleShortcut || 'Shift+F2';
-            if (settingsInputs.hideFromObs) settingsInputs.hideFromObs.checked = globalSettings.hideFromObs || false;
-
-            if (globalSettings.language) {
-                const lang = globalSettings.language;
-                const option = document.querySelector(`.custom-option[data-value="${lang}"]`);
-                if (option) {
-                    currentLangText.innerText = option.innerText.trim();
-                    currentFlag.src = option.getAttribute('data-flag');
-                    customOptions.forEach(opt => opt.classList.remove('selected'));
-                    option.classList.add('selected');
-                }
-            }
-            updateLanguage(globalSettings.language || 'en');
-        }
-
-        if ((!sources || sources.length === 0) && data.url) {
-            addSource();
-            const s = sources[0];
-            s.name = 'Legacy Chat';
-            s.url = data.url;
-            s.css = data.css;
-            s.x = data.x;
-            s.y = data.y;
-            s.width = data.width;
-            s.height = data.height;
-            renderSourceList();
-            notifyMain();
-        }
-    });
-
-    window.api.on('sources-modified', (newSources) => {
-        newSources.forEach(ns => {
-            const local = sources.find(s => s.id === ns.id);
-            if (local) {
-                local.x = ns.x;
-                local.y = ns.y;
-                local.width = ns.width;
-                local.height = ns.height;
+        // Auto-Cascade Fix: multiple sources at the default position (50,50) are
+        // offset from each other so they are visible individually.
+        let cascadeCount = 0;
+        sources.forEach(s => {
+            if (s.x === 50 && s.y === 50) {
+                const offset = cascadeCount * 20;
+                s.x += offset;
+                s.y += offset;
+                cascadeCount++;
             }
         });
 
-        if (selectedSourceId) {
-            const current = sources.find(s => s.id === selectedSourceId);
-            if (current) loadSourceToForm(current);
+        if (cascadeCount > 1) {
+            notifyMain();
+        }
+
+        renderSourceList();
+    }
+    if (data.settings) {
+        globalSettings = data.settings;
+        settingsInputs.menuShortcut.value = globalSettings.menuShortcut || 'Shift+F1';
+        settingsInputs.toggleShortcut.value = globalSettings.toggleShortcut || 'Shift+F2';
+        settingsInputs.hideFromObs.checked = globalSettings.hideFromObs || false;
+
+        const option = document.querySelector(`.custom-option[data-value="${globalSettings.language}"]`);
+        if (option) markLanguageOption(option);
+        updateLanguage(globalSettings.language || 'en');
+    }
+
+    // Legacy single-url config
+    if ((!sources || sources.length === 0) && data.url) {
+        addSource();
+        const s = sources[0];
+        s.name = 'Legacy Chat';
+        s.url = data.url;
+        s.css = data.css;
+        s.x = data.x;
+        s.y = data.y;
+        s.width = data.width;
+        s.height = data.height;
+        renderSourceList();
+        notifyMain();
+    }
+});
+
+// The overlay reports sources the user moved/resized there.
+window.api.on('sources-modified', (newSources) => {
+    newSources.forEach(ns => {
+        const local = sources.find(s => s.id === ns.id);
+        if (local) {
+            ['x', 'y', 'width', 'height'].forEach(key => local[key] = ns[key]);
         }
     });
-}
 
-// --- Update Logic ---
+    const current = getSelectedSource();
+    if (current) loadSourceToForm(current);
+});
 
-const updateStatusText = document.getElementById('update-status-text');
-const updateProgress = document.getElementById('update-progress');
-const downloadProgressBar = document.getElementById('download-progress-bar');
-const restartUpdateBtn = document.getElementById('restart-update-btn');
-const checkUpdateBtn = document.getElementById('check-update-btn');
-
-if (checkUpdateBtn) {
-    checkUpdateBtn.addEventListener('click', () => {
-        if (window.api) {
-            window.api.send('check-for-update');
-            checkUpdateBtn.disabled = true;
+// data: { state: string, message?: string, progress?: number }
+window.api.on('update-message', (data) => {
+    switch (data.state) {
+        case 'checking':
             updateStatusText.innerText = getTranslation('msgChecking');
-        }
-    });
-}
-
-if (restartUpdateBtn) {
-    restartUpdateBtn.addEventListener('click', () => {
-        if (window.api) {
-            window.api.send('quit-and-install');
-        }
-    });
-}
-
-if (window.api) {
-    window.api.on('update-message', (data) => {
-        // data: { state: string, message?: string, progress?: number }
-        const t = (key) => {
-             // get current language translation
-             const lang = globalSettings.language || 'en';
-             return translations[lang] ? (translations[lang][key] || translations['en'][key]) : translations['en'][key];
-        };
-
-        if (data.state === 'checking') {
-             updateStatusText.innerText = t('msgChecking');
-             checkUpdateBtn.disabled = true;
-             updateProgress.style.display = 'none';
-        } else if (data.state === 'update-available') {
-             updateStatusText.innerText = t('msgUpdateAvailable');
-             updateProgress.style.display = 'block';
-             downloadProgressBar.style.width = '0%';
-        } else if (data.state === 'update-not-available') {
-             updateStatusText.innerText = t('msgUpdateNotAvailable');
-             checkUpdateBtn.disabled = false;
-             updateProgress.style.display = 'none';
-        } else if (data.state === 'error') {
-             updateStatusText.innerText = t('msgUpdateError') + (data.message ? ': ' + data.message : '');
-             checkUpdateBtn.disabled = false;
-             updateProgress.style.display = 'none';
-        } else if (data.state === 'download-progress') {
-             if (data.progress !== undefined) {
-                 downloadProgressBar.style.width = data.progress + '%';
-                 updateStatusText.innerText = t('msgUpdateAvailable') + ' ' + Math.round(data.progress) + '%';
-             }
-        } else if (data.state === 'update-downloaded') {
-             updateStatusText.innerText = t('msgUpdateDownloaded');
-             updateProgress.style.display = 'none';
-             checkUpdateBtn.style.display = 'none';
-             restartUpdateBtn.style.display = 'inline-block';
-        }
-    });
-}
-
-function getTranslation(key) {
-    const lang = globalSettings.language || 'en';
-    return translations[lang] ? (translations[lang][key] || translations['en'][key]) : translations['en'][key];
-}
+            checkUpdateBtn.disabled = true;
+            updateProgress.style.display = 'none';
+            break;
+        case 'update-available':
+            updateStatusText.innerText = getTranslation('msgUpdateAvailable');
+            updateProgress.style.display = 'block';
+            downloadProgressBar.style.width = '0%';
+            break;
+        case 'update-not-available':
+            updateStatusText.innerText = getTranslation('msgUpdateNotAvailable');
+            checkUpdateBtn.disabled = false;
+            updateProgress.style.display = 'none';
+            break;
+        case 'error':
+            updateStatusText.innerText = getTranslation('msgUpdateError') + (data.message ? ': ' + data.message : '');
+            checkUpdateBtn.disabled = false;
+            updateProgress.style.display = 'none';
+            break;
+        case 'download-progress':
+            if (data.progress !== undefined) {
+                downloadProgressBar.style.width = data.progress + '%';
+                updateStatusText.innerText = getTranslation('msgUpdateAvailable') + ' ' + Math.round(data.progress) + '%';
+            }
+            break;
+        case 'update-downloaded':
+            updateStatusText.innerText = getTranslation('msgUpdateDownloaded');
+            updateProgress.style.display = 'none';
+            checkUpdateBtn.style.display = 'none';
+            restartUpdateBtn.style.display = 'inline-block';
+            break;
+    }
+});

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Menu, MenuItem, screen, globalShortcut, session } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, globalShortcut, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const log = require('electron-log');
@@ -39,6 +39,7 @@ async function loadConfig() {
 let saveTimeout;
 async function saveConfig(data) {
     cachedConfig = data;
+    // Cancel a pending debounced write so it cannot overwrite this newer save
     if (saveTimeout) {
         clearTimeout(saveTimeout);
         saveTimeout = null;
@@ -51,7 +52,7 @@ async function saveConfig(data) {
 }
 
 function debouncedSaveConfig(data) {
-    cachedConfig = data; // Update memory immediately
+    cachedConfig = data; // Memory updates immediately; only the disk write is debounced
     if (saveTimeout) clearTimeout(saveTimeout);
     saveTimeout = setTimeout(() => {
         saveTimeout = null;
@@ -87,19 +88,18 @@ function createConfigWindow() {
     });
 }
 
-function createOverlayWindow(settings) {
+function createOverlayWindow() {
     if (overlayWindow && !overlayWindow.isDestroyed()) {
         return overlayWindow;
     }
 
-    const primaryDisplay = screen.getPrimaryDisplay();
-    const { width, height } = primaryDisplay.workAreaSize;
+    const { width, height } = screen.getPrimaryDisplay().workAreaSize;
 
     overlayWindow = new BrowserWindow({
         x: 0,
         y: 0,
-        width: width,
-        height: height,
+        width,
+        height,
         frame: false,
         transparent: true,
         alwaysOnTop: true,
@@ -115,38 +115,26 @@ function createOverlayWindow(settings) {
 
     overlayWindow.setAlwaysOnTop(true, 'screen-saver');
 
-    // Default: Click-through enabled (ignore mouse)
-    // overlay-manager will request interaction when needed (Edit Mode, Menu, or specific interactive source)
+    // Click-through by default; overlay-manager requests interaction when needed (edit mode, menu, interactive source)
     overlayWindow.setIgnoreMouseEvents(true, { forward: true });
 
-    // Load the Container
     overlayWindow.loadFile('overlay-container.html');
 
-    // Hide from capture if requested
-    if (settings && settings.hideFromObs) {
-        overlayWindow.setContentProtection(true);
-    }
-
-    // Handle Menu Opening (Shift+F1 default)
     overlayWindow.webContents.on('ipc-message', (event, channel, ...args) => {
         if (channel === 'menu-opened') {
             overlayWindow.setIgnoreMouseEvents(false);
         } else if (channel === 'menu-closed') {
             overlayWindow.setIgnoreMouseEvents(true, { forward: true });
         } else if (channel === 'set-ignore-mouse') {
-            const ignore = args[0];
-            const options = args[1];
-            overlayWindow.setIgnoreMouseEvents(ignore, options);
+            overlayWindow.setIgnoreMouseEvents(args[0], args[1]);
         } else if (channel === 'sources-modified') {
-            // Update cached config and notify settings window
+            // Overlay edited sources: persist and mirror to the settings window
             const sources = args[0];
             if (cachedConfig) {
                 cachedConfig.sources = sources;
                 saveConfig(cachedConfig);
             }
-            if (configWindow && !configWindow.isDestroyed()) {
-                configWindow.webContents.send('sources-modified', sources);
-            }
+            sendToConfig('sources-modified', sources);
         }
     });
 
@@ -157,6 +145,24 @@ function createOverlayWindow(settings) {
     return overlayWindow;
 }
 
+function sendToOverlay(channel, ...args) {
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+        overlayWindow.webContents.send(channel, ...args);
+    }
+}
+
+function sendToConfig(channel, ...args) {
+    if (configWindow && !configWindow.isDestroyed()) {
+        configWindow.webContents.send(channel, ...args);
+    }
+}
+
+function applyContentProtection(win, settings) {
+    if (settings && settings.hideFromObs !== undefined) {
+        win.setContentProtection(settings.hideFromObs);
+    }
+}
+
 // --- IPC Handlers ---
 
 ipcMain.on('launch-overlay', (event, data) => {
@@ -165,59 +171,34 @@ ipcMain.on('launch-overlay', (event, data) => {
         saveConfig(data);
     }
 
-    // Register Shortcut
     globalShortcut.unregisterAll();
-    const shortcut = (data.settings && data.settings.menuShortcut) || 'Shift+F1';
-    const toggleShortcut = (data.settings && data.settings.toggleShortcut) || 'Shift+F2';
+    const settings = data.settings || {};
+    const shortcut = settings.menuShortcut || 'Shift+F1';
+    const toggleShortcut = settings.toggleShortcut || 'Shift+F2';
 
     try {
-        globalShortcut.register(shortcut, () => {
-            if (overlayWindow && !overlayWindow.isDestroyed()) {
-                // Toggle Menu inside overlay
-                overlayWindow.webContents.send('toggle-menu');
-            }
-        });
-
-        globalShortcut.register(toggleShortcut, () => {
-            if (overlayWindow && !overlayWindow.isDestroyed()) {
-                // Determine if we should toggle window or just sources?
-                // User asked for "hide toggle browser source all".
-                // We will send IPC to renderer to handle source toggling.
-                overlayWindow.webContents.send('toggle-sources-visibility');
-            }
-        });
+        globalShortcut.register(shortcut, () => sendToOverlay('toggle-menu'));
+        globalShortcut.register(toggleShortcut, () => sendToOverlay('toggle-sources-visibility'));
     } catch (err) {
         console.error('Failed to register shortcut:', err);
     }
 
-    // Create or Get Window
-    const win = createOverlayWindow(data.settings);
+    const win = createOverlayWindow();
+    applyContentProtection(win, settings);
 
-    // Apply Settings (e.g., Content Protection)
-    if (data.settings && data.settings.hideFromObs !== undefined) {
-        win.setContentProtection(data.settings.hideFromObs);
-    }
-
-    // Send Sources
+    const sendSources = () => win.webContents.send('update-sources', data.sources);
     if (win.webContents.isLoading()) {
-        win.webContents.once('did-finish-load', () => {
-            win.webContents.send('update-sources', data.sources);
-        });
+        win.webContents.once('did-finish-load', sendSources);
     } else {
-        win.webContents.send('update-sources', data.sources);
+        sendSources();
     }
 });
 
 ipcMain.on('update-sources-realtime', (event, data) => {
-    // Save to disk (debounced)
     debouncedSaveConfig(data);
 
-    // Forward to overlay
     if (overlayWindow && !overlayWindow.isDestroyed()) {
-        // Update Content Protection if needed
-        if (data.settings && data.settings.hideFromObs !== undefined) {
-             overlayWindow.setContentProtection(data.settings.hideFromObs);
-        }
+        applyContentProtection(overlayWindow, data.settings);
         overlayWindow.webContents.send('update-sources', data.sources);
     }
 });
@@ -230,20 +211,16 @@ ipcMain.on('close-app', () => {
 
 ipcMain.on('check-for-update', () => {
     if (!app.isPackaged) {
-        // Dev mode simulation or error
-        // log.info('Check update requested in dev mode');
+        // Dev mode: simulate "no update" (nothing to simulate without a window)
         if (configWindow) {
-            configWindow.webContents.send('update-message', { state: 'checking' });
-            setTimeout(() => {
-                configWindow.webContents.send('update-message', { state: 'update-not-available' }); // Simulate no update in dev
-            }, 2000);
+            sendToConfig('update-message', { state: 'checking' });
+            setTimeout(() => sendToConfig('update-message', { state: 'update-not-available' }), 2000);
         }
         return;
     }
 
-    // Check
     autoUpdater.checkForUpdates();
-    if (configWindow) configWindow.webContents.send('update-message', { state: 'checking' });
+    sendToConfig('update-message', { state: 'checking' });
 });
 
 ipcMain.on('quit-and-install', () => {
@@ -252,66 +229,54 @@ ipcMain.on('quit-and-install', () => {
 
 autoUpdater.on('update-available', (info) => {
     log.info('Update available:', info);
-    if (configWindow && !configWindow.isDestroyed()) {
-        configWindow.webContents.send('update-message', { state: 'update-available' });
-    }
+    sendToConfig('update-message', { state: 'update-available' });
 });
 
 autoUpdater.on('update-not-available', (info) => {
     log.info('Update not available:', info);
-    if (configWindow && !configWindow.isDestroyed()) {
-        configWindow.webContents.send('update-message', { state: 'update-not-available' });
-    }
+    sendToConfig('update-message', { state: 'update-not-available' });
 });
 
 autoUpdater.on('error', (err) => {
     log.error('Update error:', err);
-    if (configWindow && !configWindow.isDestroyed()) {
-        configWindow.webContents.send('update-message', { state: 'error', message: err.message });
-    }
+    sendToConfig('update-message', { state: 'error', message: err.message });
 });
 
 autoUpdater.on('download-progress', (progressObj) => {
-    if (configWindow && !configWindow.isDestroyed()) {
-        configWindow.webContents.send('update-message', { state: 'download-progress', progress: progressObj.percent });
-    }
+    sendToConfig('update-message', { state: 'download-progress', progress: progressObj.percent });
 });
 
-autoUpdater.on('update-downloaded', (info) => {
+autoUpdater.on('update-downloaded', () => {
     log.info('Update downloaded');
-    if (configWindow && !configWindow.isDestroyed()) {
-        configWindow.webContents.send('update-message', { state: 'update-downloaded' });
-    }
+    sendToConfig('update-message', { state: 'update-downloaded' });
 });
 
 // App Lifecycle
 
+// Webview/iframe embedding needs these response headers removed
+const STRIPPED_HEADERS = [
+    'x-frame-options',
+    'content-security-policy',
+    'frame-ancestors',
+    'strict-transport-security'
+];
+
 function configureSession(sess) {
     sess.webRequest.onHeadersReceived((details, callback) => {
         const responseHeaders = Object.assign({}, details.responseHeaders);
-        const headersToDelete = [
-            'x-frame-options',
-            'content-security-policy',
-            'frame-ancestors',
-            'strict-transport-security'
-        ];
-        Object.keys(responseHeaders).forEach(header => {
-            if (headersToDelete.includes(header.toLowerCase())) {
+        for (const header of Object.keys(responseHeaders)) {
+            if (STRIPPED_HEADERS.includes(header.toLowerCase())) {
                 delete responseHeaders[header];
             }
-        });
+        }
         callback({ cancel: false, responseHeaders });
     });
 }
 
 app.whenReady().then(() => {
-    // Headers stripping for iframe/webview compatibility
     configureSession(session.defaultSession);
-
-    // Apply to any new sessions (e.g. from partitions)
-    app.on('session-created', (sess) => {
-        configureSession(sess);
-    });
+    // Partitioned webview sessions are created later
+    app.on('session-created', configureSession);
 
     createConfigWindow();
 
